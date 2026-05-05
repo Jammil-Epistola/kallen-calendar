@@ -1,0 +1,159 @@
+.navScrolled {
+  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.06);
+  background: rgba(249, 246, 238, 0.95) !important;
+  backdrop-filter: blur(12px);
+}
+
+.btnPrimary {
+  background: #f28c28;
+  color: white;
+  border: none;
+  padding: 14px 28px;
+  border-radius: 50px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 16px rgba(242, 140, 40, 0.35);
+}
+.btnPrimary:hover {
+  background: #e07e20;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(242, 140, 40, 0.45);
+}
+.btnPrimary:active {
+  transform: translateY(0);
+}
+
+.featureCard {
+  background: white;
+  border-radius: 20px;
+  padding: 28px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+.featureCard:hover {
+  transform: translateY(-6px) scale(1.01);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1);
+}
+
+.bubble1 {
+  animation: bubbleFloat1 6s ease-in-out infinite;
+}
+.bubble2 {
+  animation: bubbleFloat2 8s ease-in-out infinite;
+}
+.bubble3 {
+  animation: bubbleFloat3 7s ease-in-out infinite;
+}
+
+@keyframes bubbleFloat1 {
+  0%, 100% { transform: translateY(0px)  scale(1);    }
+  33%       { transform: translateY(-18px) scale(1.02); }
+  66%       { transform: translateY(-8px)  scale(0.98); }
+}
+@keyframes bubbleFloat2 {
+  0%, 100% { transform: translateY(0px)  scale(1);    }
+  40%       { transform: translateY(-22px) scale(1.03); }
+  70%       { transform: translateY(-6px)  scale(0.97); }
+}
+@keyframes bubbleFloat3 {
+  0%, 100% { transform: translateY(0px)  scale(1);    }
+  30%       { transform: translateY(-12px) scale(1.01); }
+  60%       { transform: translateY(-20px) scale(1.02); }
+}
+
+.decoFloat {
+  animation: decoFloat 4s ease-in-out infinite;
+}
+.decoSpin {
+  animation: decoSpin 8s linear infinite;
+}
+.decoSpinSlow {
+  animation: decoSpin 14s linear infinite;
+}
+
+@keyframes decoFloat {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-6px); }
+}
+@keyframes decoSpin {
+  from { transform: rotate(0deg);   }
+  to   { transform: rotate(360deg); }
+}
+
+
+@keyframes slowPan {
+  from { transform: translateX(0%);   }
+  to   { transform: translateX(2.5%); }
+}
+
+.fadeIn {
+  animation: fadeUp 0.7s ease forwards;
+}
+.fadeInDelay {
+  opacity: 0;
+  animation: fadeUp 0.7s ease 0.25s forwards;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+
+.linkedinLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  text-decoration: none;
+  font-size: 13px;
+  transition: color 0.2s ease;
+}
+.linkedinLink:hover {
+  color: #0077b5;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble1, .bubble2, .bubble3,
+  .decoFloat, .decoSpin, .decoSpinSlow,
+  .fadeIn, .fadeInDelay {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/*  Responsive  */
+@media (max-width: 768px) {
+  .heroGrid {
+    flex-direction: column !important;
+  }
+  .heroText {
+    text-align: center !important;
+    align-items: center !important;
+  }
+  .featuresGrid {
+    grid-template-columns: 1fr !important;
+  }
+  .heroHeading {
+    font-size: 34px !important;
+  }
+  .footerInner {
+    flex-direction: column !important;
+    gap: 12px !important;
+    text-align: center;
+  }
+  .howItWorks {
+    flex-direction: column !important;
+    align-items: center !important;
+  }
+  .howItWorks .connectorLine {
+    display: none !important;
+  }
+}

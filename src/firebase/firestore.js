@@ -10,6 +10,7 @@ import {
   deleteDoc,
   onSnapshot,
   query,
+  where,
   serverTimestamp
 } from "firebase/firestore"
 
@@ -17,7 +18,6 @@ import {
 // CALENDAR FUNCTIONS
 // ==================
 
-// Create a new calendar (called by Admin)
 export async function createCalendar(user, calendarName, description = "") {
   const inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase()
   const calendarRef = doc(collection(db, "calendars"))
@@ -30,7 +30,6 @@ export async function createCalendar(user, calendarName, description = "") {
     createdAt: serverTimestamp()
   })
 
-  // Add creator as admin member
   await setDoc(doc(db, "calendars", calendarRef.id, "members", user.uid), {
     displayName: user.displayName,
     email: user.email,
@@ -42,14 +41,39 @@ export async function createCalendar(user, calendarName, description = "") {
   return calendarRef.id
 }
 
-// Get calendar by invite code
 export async function getCalendarByInviteCode(inviteCode) {
   const snapshot = await getDocs(collection(db, "calendars"))
   const match = snapshot.docs.find(doc => doc.data().inviteCode === inviteCode)
   return match ? { id: match.id, ...match.data() } : null
 }
 
-// Join a calendar via invite code
+// Instead of immediately joining, submit a join request
+export async function requestToJoin(user, inviteCode) {
+  const calendar = await getCalendarByInviteCode(inviteCode)
+  if (!calendar) throw new Error("Invalid invite code")
+
+  // Check if already a member
+  const memberDoc = await getDoc(doc(db, "calendars", calendar.id, "members", user.uid))
+  if (memberDoc.exists()) throw new Error("You are already a member of this calendar")
+
+  // Check if request already pending
+  const existingRequest = await getDoc(
+    doc(db, "calendars", calendar.id, "joinRequests", user.uid)
+  )
+  if (existingRequest.exists()) throw new Error("You already have a pending request")
+
+  await setDoc(doc(db, "calendars", calendar.id, "joinRequests", user.uid), {
+    displayName: user.displayName,
+    email: user.email,
+    photoURL: user.photoURL,
+    requestedAt: serverTimestamp(),
+    status: "pending"
+  })
+
+  return calendar.id
+}
+
+// Legacy direct join — kept for backward compat, used internally by approveJoinRequest
 export async function joinCalendar(user, inviteCode) {
   const calendar = await getCalendarByInviteCode(inviteCode)
   if (!calendar) throw new Error("Invalid invite code")
@@ -65,17 +89,49 @@ export async function joinCalendar(user, inviteCode) {
   return calendar.id
 }
 
-// Get user's role in a calendar
 export async function getMemberRole(calendarId, userId) {
   const memberDoc = await getDoc(doc(db, "calendars", calendarId, "members", userId))
   return memberDoc.exists() ? memberDoc.data().role : null
+}
+
+// ========================
+// JOIN REQUEST FUNCTIONS
+// ========================
+
+// Real-time listener for pending join requests (admin + moderator)
+export function listenToJoinRequests(calendarId, callback) {
+  const requestsRef = collection(db, "calendars", calendarId, "joinRequests")
+  const q = query(requestsRef, where("status", "==", "pending"))
+  return onSnapshot(q, (snapshot) => {
+    const requests = snapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }))
+    callback(requests)
+  })
+}
+
+// Approve a join request — adds them as member, removes request
+export async function approveJoinRequest(calendarId, requestId, requestData) {
+  await setDoc(doc(db, "calendars", calendarId, "members", requestId), {
+    displayName: requestData.displayName,
+    email: requestData.email,
+    photoURL: requestData.photoURL,
+    role: "member",
+    joinedAt: serverTimestamp()
+  })
+  await deleteDoc(doc(db, "calendars", calendarId, "joinRequests", requestId))
+}
+
+// Deny a join request — just removes the request
+export async function denyJoinRequest(calendarId, requestId) {
+  await deleteDoc(doc(db, "calendars", calendarId, "joinRequests", requestId))
 }
 
 // ==================
 // EVENT FUNCTIONS
 // ==================
 
-// Add a new event
 export async function addEvent(calendarId, user, eventData) {
   const eventsRef = collection(db, "calendars", calendarId, "events")
   await addDoc(eventsRef, {
@@ -88,38 +144,30 @@ export async function addEvent(calendarId, user, eventData) {
   })
 }
 
-// Edit an event (member can only edit their own, admin can edit any)
 export async function updateEvent(calendarId, eventId, updatedData) {
   const eventRef = doc(db, "calendars", calendarId, "events", eventId)
   await updateDoc(eventRef, updatedData)
 }
 
-// Delete an event
 export async function deleteEvent(calendarId, eventId) {
   await deleteDoc(doc(db, "calendars", calendarId, "events", eventId))
 }
 
-// Real-time listener for all events in a calendar
 export function listenToEvents(calendarId, callback) {
   const eventsRef = collection(db, "calendars", calendarId, "events")
-  const q = query(eventsRef)
-  return onSnapshot(q, (snapshot) => {
-    const events = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }))
+  return onSnapshot(query(eventsRef), (snapshot) => {
+    const events = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
     callback(events)
   })
 }
 
-// Update event statuses (upcoming → ongoing → past)
 export async function updateEventStatuses(calendarId) {
   const now = new Date()
   const snapshot = await getDocs(collection(db, "calendars", calendarId, "events"))
 
   snapshot.docs.forEach(async (docSnap) => {
     const event = docSnap.data()
-    const eventDate = event.date.toDate()
+    const eventDate = new Date(event.date)
     const start = new Date(`${eventDate.toDateString()} ${event.startTime}`)
     const end = new Date(`${eventDate.toDateString()} ${event.endTime}`)
 
@@ -135,34 +183,49 @@ export async function updateEventStatuses(calendarId) {
   })
 }
 
+export async function deleteRecurringEvents(calendarId, event) {
+  const eventsRef = collection(db, "calendars", calendarId, "events")
+  const q = query(
+    eventsRef,
+    where("title", "==", event.title),
+    where("createdBy", "==", event.createdBy),
+    where("isRecurring", "==", true)
+  )
+  const snapshot = await getDocs(q)
+  const deletePromises = snapshot.docs
+    .filter(doc => doc.data().date >= event.date)
+    .map(doc => deleteDoc(doc.ref))
+  await Promise.all(deletePromises)
+}
+
 // ==================
 // MEMBER FUNCTIONS
 // ==================
 
-// Get all members of a calendar
 export function listenToMembers(calendarId, callback) {
   const membersRef = collection(db, "calendars", calendarId, "members")
   return onSnapshot(membersRef, (snapshot) => {
-    const members = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }))
+    const members = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
     callback(members)
   })
 }
 
-// Remove a member from a calendar (admin only)
 export async function removeMember(calendarId, userId) {
   await deleteDoc(doc(db, "calendars", calendarId, "members", userId))
 }
 
-// Check if user is already a member of a calendar
+// Update a member's role (admin only — promote to moderator or demote back)
+export async function updateMemberRole(calendarId, userId, newRole) {
+  await updateDoc(doc(db, "calendars", calendarId, "members", userId), {
+    role: newRole
+  })
+}
+
 export async function isMember(calendarId, userId) {
   const memberDoc = await getDoc(doc(db, "calendars", calendarId, "members", userId))
   return memberDoc.exists()
 }
 
-// Get all calendars a user is a member of
 export async function getUserCalendars(userId) {
   const snapshot = await getDocs(collection(db, "calendars"))
   const userCalendars = []
@@ -179,16 +242,12 @@ export async function getUserCalendars(userId) {
   return userCalendars
 }
 
-// Update calendar settings (admin only)
 export async function updateCalendarSettings(calendarId, updates) {
   await updateDoc(doc(db, "calendars", calendarId), updates)
 }
 
-// Regenerate invite code (admin only)
 export async function regenerateInviteCode(calendarId) {
   const newCode = Math.random().toString(36).substring(2, 8).toUpperCase()
-  await updateDoc(doc(db, "calendars", calendarId), {
-    inviteCode: newCode
-  })
+  await updateDoc(doc(db, "calendars", calendarId), { inviteCode: newCode })
   return newCode
 }
