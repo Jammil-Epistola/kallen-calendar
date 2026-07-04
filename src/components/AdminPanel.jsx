@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext"
 import { useCalendar } from "../context/CalendarContext"
 import {
@@ -9,8 +10,12 @@ import {
   removeMember,
   updateMemberRole,
   updateCalendarSettings,
-  regenerateInviteCode
+  regenerateInviteCode,
+  deleteCalendar
 } from "../firebase/firestore"
+import { RoleBadge } from "./Badges"
+import Avatar from "./Avatars"
+import Modal from "./modals/Modal"
 
 const COLORS = {
   bg: "#F9F6EE",
@@ -20,26 +25,6 @@ const COLORS = {
   accent: "#F28C28",
   dark: "#1e2a3a",
   textMuted: "#64748b",
-}
-
-const ROLE_COLORS = {
-  admin:     { bg: "#fff3e0", color: "#f28c28", label: "Admin" },
-  moderator: { bg: "#e8f4fd", color: "#3b82f6", label: "Moderator" },
-  member:    { bg: "#f1f5f9", color: "#64748b", label: "Member" },
-}
-
-function RoleBadge({ role }) {
-  const c = ROLE_COLORS[role] || ROLE_COLORS.member
-  return (
-    <span style={{
-      fontSize: 11, fontWeight: 700,
-      background: c.bg, color: c.color,
-      padding: "2px 8px", borderRadius: 20,
-      letterSpacing: "0.04em",
-    }}>
-      {c.label}
-    </span>
-  )
 }
 
 function SectionTitle({ children }) {
@@ -56,25 +41,27 @@ function SectionTitle({ children }) {
 
 function AdminPanel({ onClose }) {
   const { user } = useAuth()
-  const { activeCalendar, setActiveCalendar, role } = useCalendar()
+  const { activeCalendar, setActiveCalendar, setCalendars, role } = useCalendar()
+  const navigate = useNavigate()
 
-  const isAdmin     = role === "admin"
+  const isAdmin = role === "admin"
   const isModerator = role === "moderator"
 
-  const [tab, setTab]               = useState("requests") // "requests" | "members" | "settings"
-  const [members, setMembers]       = useState([])
-  const [requests, setRequests]     = useState([])
+  const [tab, setTab] = useState("requests") // "requests" | "members" | "settings"
+  const [members, setMembers] = useState([])
+  const [requests, setRequests] = useState([])
   const [calendarName, setCalendarName] = useState(activeCalendar?.name || "")
-  const [description, setDescription]   = useState(activeCalendar?.description || "")
-  const [inviteCode, setInviteCode]     = useState(activeCalendar?.inviteCode || "")
-  const [copied, setCopied]         = useState(false)
-  const [loading, setLoading]       = useState(false)
-  const [error, setError]           = useState("")
-  const [success, setSuccess]       = useState("")
+  const [description, setDescription] = useState(activeCalendar?.description || "")
+  const [inviteCode, setInviteCode] = useState(activeCalendar?.inviteCode || "")
+  const [copied, setCopied] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [success, setSuccess] = useState("")
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
   useEffect(() => {
     if (!activeCalendar) return
-    const unsubMembers  = listenToMembers(activeCalendar.id, setMembers)
+    const unsubMembers = listenToMembers(activeCalendar.id, setMembers)
     const unsubRequests = listenToJoinRequests(activeCalendar.id, setRequests)
     return () => { unsubMembers(); unsubRequests() }
   }, [activeCalendar])
@@ -104,7 +91,7 @@ function AdminPanel({ onClose }) {
   async function handleRoleChange(memberId, currentRole, name) {
     if (!isAdmin) return
     const newRole = currentRole === "moderator" ? "member" : "moderator"
-    const action  = newRole === "moderator" ? "promote to Moderator" : "demote to Member"
+    const action = newRole === "moderator" ? "promote to Moderator" : "demote to Member"
     const confirmed = window.confirm(`${action} ${name}?`)
     if (!confirmed) return
     await updateMemberRole(activeCalendar.id, memberId, newRole)
@@ -139,9 +126,25 @@ function AdminPanel({ onClose }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  async function handleDeleteCalendar() {
+    setLoading(true)
+    try {
+      console.log("🗑️ Deleting calendar:", activeCalendar.id)
+      await deleteCalendar(activeCalendar.id)
+      console.log("✅ Deleted, navigating...")
+      setCalendars(prev => prev.filter(c => c.id !== activeCalendar.id))  // ← remove from list
+      setActiveCalendar(null)
+      navigate("/dashboard")
+    } catch (err) {
+      console.error("❌ Delete failed:", err.code, err.message)
+      setError("Failed to delete calendar: " + err.message)
+      setLoading(false)
+    }
+  }
+
   const tabs = [
     { id: "requests", label: "Requests", count: requests.length },
-    { id: "members",  label: "Members",  count: null },
+    { id: "members", label: "Members", count: null },
     ...(isAdmin ? [{ id: "settings", label: "Settings", count: null }] : []),
   ]
 
@@ -519,9 +522,75 @@ function AdminPanel({ onClose }) {
                   </button>
                 </div>
               </div>
+
+              {/* Danger Zone */}
+              <div>
+                <SectionTitle>Danger Zone</SectionTitle>
+                <div style={{
+                  border: "1px solid #fecaca",
+                  borderRadius: 12,
+                  padding: "16px",
+                  background: "#fff5f5",
+                }}>
+                  <p style={{ fontSize: 13, color: "#ef4444", margin: "0 0 12px", fontWeight: 500 }}>
+                    Permanently delete this calendar, all its events, and remove all members. This cannot be undone.
+                  </p>
+                  <button
+                    className="action-btn"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    style={{ background: "#ef4444", color: "white", borderColor: "#ef4444" }}
+                  >
+                    Delete Calendar
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
+        {/* Delete Confirmation Modal */}
+        {showDeleteConfirm && (
+          <div style={{ position: "relative", zIndex: 400 }}>
+            <Modal isOpen onClose={() => setShowDeleteConfirm(false)}>
+              <div style={{
+                background: "white", borderRadius: 16,
+                padding: "28px 28px 24px", width: 360,
+                boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+                fontFamily: "inherit",
+              }}>
+                <div style={{ fontSize: 32, marginBottom: 12, textAlign: "center" }}>⚠️</div>
+                <h3 style={{ fontSize: 17, fontWeight: 700, color: "#1e2a3a", margin: "0 0 8px", textAlign: "center" }}>
+                  Delete "{activeCalendar?.name}"?
+                </h3>
+                <p style={{ fontSize: 13, color: "#64748b", textAlign: "center", margin: "0 0 24px", lineHeight: 1.5 }}>
+                  This will permanently delete the calendar, all events, and remove all members. This cannot be undone.
+                </p>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button
+                    className="btn-ghost"
+                    onClick={() => setShowDeleteConfirm(false)}
+                    style={{ flex: 1 }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDeleteCalendar}
+                    disabled={loading}
+                    style={{
+                      flex: 1, padding: "10px 20px",
+                      borderRadius: 10, border: "none",
+                      background: loading ? "#fca5a5" : "#ef4444",
+                      color: "white", fontSize: 14, fontWeight: 600,
+                      cursor: loading ? "not-allowed" : "pointer",
+                      fontFamily: "inherit",
+                    }}
+                  >
+                    {loading ? "Deleting…" : "Yes, Delete"}
+                  </button>
+                </div>
+              </div>
+            </Modal>
+          </div>
+        )}
       </div>
     </div>
   )

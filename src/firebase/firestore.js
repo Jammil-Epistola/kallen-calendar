@@ -1,6 +1,7 @@
 import { db } from "./firebase"
 import {
   collection,
+  collectionGroup,
   doc,
   setDoc,
   addDoc,
@@ -31,6 +32,7 @@ export async function createCalendar(user, calendarName, description = "") {
   })
 
   await setDoc(doc(db, "calendars", calendarRef.id, "members", user.uid), {
+    uid: user.uid,
     displayName: user.displayName,
     email: user.email,
     photoURL: user.photoURL,
@@ -38,7 +40,11 @@ export async function createCalendar(user, calendarName, description = "") {
     joinedAt: serverTimestamp()
   })
 
-  return calendarRef.id
+  return { id: calendarRef.id, inviteCode }
+}
+
+export async function deleteCalendar(calendarId) {
+  await deleteDoc(doc(db, "calendars", calendarId))
 }
 
 export async function getCalendarByInviteCode(inviteCode) {
@@ -79,6 +85,7 @@ export async function joinCalendar(user, inviteCode) {
   if (!calendar) throw new Error("Invalid invite code")
 
   await setDoc(doc(db, "calendars", calendar.id, "members", user.uid), {
+    uid: user.uid,
     displayName: user.displayName,
     email: user.email,
     photoURL: user.photoURL,
@@ -102,18 +109,22 @@ export async function getMemberRole(calendarId, userId) {
 export function listenToJoinRequests(calendarId, callback) {
   const requestsRef = collection(db, "calendars", calendarId, "joinRequests")
   const q = query(requestsRef, where("status", "==", "pending"))
-  return onSnapshot(q, (snapshot) => {
-    const requests = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }))
-    callback(requests)
-  })
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const requests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      callback(requests)
+    },
+    (error) => {
+      console.warn("⚠️ listenToJoinRequests error:", error.code)
+    }
+  )
 }
 
 // Approve a join request — adds them as member, removes request
 export async function approveJoinRequest(calendarId, requestId, requestData) {
   await setDoc(doc(db, "calendars", calendarId, "members", requestId), {
+    uid: requestId,
     displayName: requestData.displayName,
     email: requestData.email,
     photoURL: requestData.photoURL,
@@ -155,10 +166,16 @@ export async function deleteEvent(calendarId, eventId) {
 
 export function listenToEvents(calendarId, callback) {
   const eventsRef = collection(db, "calendars", calendarId, "events")
-  return onSnapshot(query(eventsRef), (snapshot) => {
-    const events = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-    callback(events)
-  })
+  return onSnapshot(
+    query(eventsRef),
+    (snapshot) => {
+      const events = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      callback(events)
+    },
+    (error) => {
+      console.warn("⚠️ listenToEvents error:", error.code)
+    }
+  )
 }
 
 export async function updateEventStatuses(calendarId) {
@@ -204,12 +221,17 @@ export async function deleteRecurringEvents(calendarId, event) {
 
 export function listenToMembers(calendarId, callback) {
   const membersRef = collection(db, "calendars", calendarId, "members")
-  return onSnapshot(membersRef, (snapshot) => {
-    const members = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-    callback(members)
-  })
+  return onSnapshot(
+    membersRef,
+    (snapshot) => {
+      const members = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      callback(members)
+    },
+    (error) => {
+      console.warn("⚠️ listenToMembers error:", error.code)
+    }
+  )
 }
-
 export async function removeMember(calendarId, userId) {
   await deleteDoc(doc(db, "calendars", calendarId, "members", userId))
 }
@@ -227,19 +249,16 @@ export async function isMember(calendarId, userId) {
 }
 
 export async function getUserCalendars(userId) {
-  const snapshot = await getDocs(collection(db, "calendars"))
-  const userCalendars = []
+  console.log("📂 Querying calendars for uid:", userId)
 
-  for (const calendarDoc of snapshot.docs) {
-    const memberDoc = await getDoc(
-      doc(db, "calendars", calendarDoc.id, "members", userId)
-    )
-    if (memberDoc.exists()) {
-      userCalendars.push({ id: calendarDoc.id, ...calendarDoc.data() })
-    }
-  }
+  const createdQuery = query(
+    collection(db, "calendars"),
+    where("createdBy", "==", userId)
+  )
+  const createdSnapshot = await getDocs(createdQuery)
+  console.log("📄 Created calendars found:", createdSnapshot.docs.length)
 
-  return userCalendars
+  return createdSnapshot.docs.map(d => ({ id: d.id, ...d.data() }))
 }
 
 export async function updateCalendarSettings(calendarId, updates) {

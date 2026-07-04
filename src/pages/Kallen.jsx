@@ -3,6 +3,9 @@ import { useAuth } from "../context/AuthContext"
 import { useCalendar } from "../context/CalendarContext"
 import { createCalendar, requestToJoin, getUserCalendars } from "../firebase/firestore"
 import { useNavigate } from "react-router-dom"
+import CalendarCard from "../components/CalendarCard"
+import KallenModal from "../components/KallenModal"
+import FormField from "../components/FormField"
 
 // ─── SVG Axolotl Mascot ──────────────────────────────────────────
 function AxolotlMascot() {
@@ -68,7 +71,7 @@ function AxolotlMascot() {
   )
 }
 
-// ─── Calendar Icon SVG ────────────────────────────────────────────
+// ─── Calendar Icon (local — only used in navbar + empty state badge) ──────────
 function CalendarIcon({ size = 20, color = "white" }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -78,171 +81,6 @@ function CalendarIcon({ size = 20, color = "white" }) {
       <rect x="7" y="13" width="3" height="3" rx="0.5" fill={color} />
       <rect x="11" y="13" width="3" height="3" rx="0.5" fill={color} />
     </svg>
-  )
-}
-
-// ─── Member Avatars ───────────────────────────────────────────────
-function MemberAvatars({ count }) {
-  const shown = Math.min(count, 4)
-  const colors = ["#FF9248", "#FFB38A", "#F28C28", "#FFD7B5"]
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-      <div style={{ display: "flex" }}>
-        {Array.from({ length: shown }).map((_, i) => (
-          <div
-            key={i}
-            style={{
-              width: "26px",
-              height: "26px",
-              borderRadius: "50%",
-              background: colors[i],
-              border: "2px solid #FFF5EC",
-              marginLeft: i === 0 ? 0 : "-8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="8" r="4" fill="white" opacity="0.9" />
-              <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" fill="white" opacity="0.9" />
-            </svg>
-          </div>
-        ))}
-      </div>
-      <span style={{ fontSize: "13px", color: "#b36a2a", marginLeft: "4px" }}>{count} members</span>
-    </div>
-  )
-}
-
-// ─── Calendar Card ────────────────────────────────────────────────
-function CalendarCard({ calendar, onClick }) {
-  const [hovered, setHovered] = useState(false)
-  return (
-    <div
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        background: hovered ? "#FFD7B5" : "#FFEEDD",
-        border: `1.5px solid ${hovered ? "#FF9248" : "#FFD7B5"}`,
-        borderRadius: "18px",
-        padding: "24px",
-        cursor: "pointer",
-        transition: "all 0.18s ease",
-        transform: hovered ? "translateY(-3px)" : "none",
-        boxShadow: hovered ? "0 8px 24px rgba(242,140,40,0.18)" : "none",
-      }}
-    >
-      {/* Icon */}
-      <div
-        style={{
-          width: "48px",
-          height: "48px",
-          background: "#FF9248",
-          borderRadius: "13px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          marginBottom: "16px",
-        }}
-      >
-        <CalendarIcon size={24} color="white" />
-      </div>
-
-      {/* Name */}
-      <p style={{ fontSize: "17px", fontWeight: "700", color: "#2D1A0E", margin: "0 0 4px" }}>
-        {calendar.name}
-      </p>
-      {calendar.description && (
-        <p style={{ fontSize: "13px", color: "#a0623a", margin: "0 0 16px", lineHeight: "1.4" }}>
-          {calendar.description}
-        </p>
-      )}
-
-      <div style={{ marginTop: calendar.description ? "0" : "16px" }}>
-        <MemberAvatars count={calendar.memberCount || 1} />
-      </div>
-
-      {/* Last activity */}
-      <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "12px" }}>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="9" stroke="#c47a3a" strokeWidth="1.8" />
-          <path d="M12 7v5l3 3" stroke="#c47a3a" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-        <span style={{ fontSize: "12px", color: "#c47a3a" }}>
-          {calendar.lastActivity || "Just created"}
-        </span>
-      </div>
-
-      {/* Role badge */}
-      {calendar.role === "admin" && (
-        <div
-          style={{
-            display: "inline-block",
-            marginTop: "12px",
-            padding: "3px 10px",
-            background: "#F28C28",
-            borderRadius: "999px",
-            fontSize: "11px",
-            fontWeight: "600",
-            color: "white",
-            letterSpacing: "0.4px",
-          }}
-        >
-          Admin
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ─── Modal Overlay ────────────────────────────────────────────────
-function Modal({ onClose, children }) {
-  return (
-    <div
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(45, 26, 14, 0.35)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 100,
-        backdropFilter: "blur(3px)",
-      }}
-    >
-      <div onClick={e => e.stopPropagation()}>{children}</div>
-    </div>
-  )
-}
-
-// ─── Input Field ──────────────────────────────────────────────────
-function Field({ label, ...props }) {
-  return (
-    <div style={{ marginBottom: "14px" }}>
-      <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "#8a4a1a", marginBottom: "6px" }}>
-        {label}
-      </label>
-      <input
-        {...props}
-        style={{
-          width: "100%",
-          padding: "10px 14px",
-          borderRadius: "10px",
-          border: "1.5px solid #FFD7B5",
-          background: "#FFF9F4",
-          fontSize: "14px",
-          color: "#2D1A0E",
-          outline: "none",
-          transition: "border-color 0.15s",
-          boxSizing: "border-box",
-        }}
-        onFocus={e => (e.target.style.borderColor = "#FF9248")}
-        onBlur={e => (e.target.style.borderColor = "#FFD7B5")}
-      />
-    </div>
   )
 }
 
@@ -258,7 +96,7 @@ function Kallen() {
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
-  const { calendars, setActiveCalendar, setRole } = useCalendar()
+  const { calendars, setActiveCalendar, setRole, setCalendars } = useCalendar()
 
   const initials = user?.displayName
     ? user.displayName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()
@@ -276,27 +114,19 @@ function Kallen() {
     if (!calendarName.trim()) return setError("Calendar name is required.")
     setLoading(true)
     try {
-      const calendarId = await createCalendar(user, calendarName, description)
-      const userCalendars = await getUserCalendars(user.uid)
-      const newCalendar = userCalendars.find(c => c.id === calendarId)
+      const { id: calendarId, inviteCode } = await createCalendar(user, calendarName, description)
+      const newCalendar = {
+        id: calendarId,
+        name: calendarName,
+        description,
+        createdBy: user.uid,
+        inviteCode,
+      }
+      setCalendars(prev => [...prev, newCalendar]) 
       setActiveCalendar(newCalendar)
       setRole("admin")
+      closeModal()
       navigate("/calendar")
-    } catch (err) {
-      setError(err.message)
-    }
-    setLoading(false)
-  }
-
-  async function handleJoin() {
-    if (!inviteCode.trim()) return setError("Invite code is required.")
-    setLoading(true)
-    try {
-      await requestToJoin(user, inviteCode.toUpperCase())
-
-      // Show success message instead of navigating
-      setError("Your request has been sent. Please wait for approval.")
-      setInviteCode("")
     } catch (err) {
       setError(err.message)
     }
@@ -318,7 +148,6 @@ function Kallen() {
         justifyContent: "space-between",
         borderBottom: "1px solid #FFB38A",
       }}>
-        {/* Logo */}
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <div style={{
             width: "36px", height: "36px", background: "#FF9248",
@@ -331,7 +160,6 @@ function Kallen() {
           </span>
         </div>
 
-        {/* User + Logout */}
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{
             display: "flex", alignItems: "center", gap: "10px",
@@ -379,7 +207,6 @@ function Kallen() {
             alignItems: "center", justifyContent: "center",
             minHeight: "calc(100vh - 160px)", textAlign: "center",
           }}>
-            {/* Axolotl card */}
             <div style={{
               width: "220px", height: "220px",
               background: "#FFD7B5",
@@ -391,7 +218,6 @@ function Kallen() {
               <div style={{ width: "180px", height: "180px" }}>
                 <AxolotlMascot />
               </div>
-              {/* Calendar badge */}
               <div style={{
                 position: "absolute", bottom: "12px", right: "-12px",
                 width: "52px", height: "52px",
@@ -476,7 +302,6 @@ function Kallen() {
                   calendar={cal}
                   onClick={() => {
                     setActiveCalendar(cal)
-                    setRole(cal.role)
                     navigate("/calendar")
                   }}
                 />
@@ -516,7 +341,6 @@ function Kallen() {
               </button>
             </div>
 
-            {/* Join another */}
             <div style={{ marginTop: "28px", textAlign: "center" }}>
               <button
                 onClick={() => setModal("join")}
@@ -559,7 +383,7 @@ function Kallen() {
 
       {/* ── CREATE MODAL ── */}
       {modal === "create" && (
-        <Modal onClose={closeModal}>
+        <KallenModal onClose={closeModal}>
           <div style={{
             background: "#FFFAF6",
             borderRadius: "20px",
@@ -581,14 +405,14 @@ function Kallen() {
               </div>
             </div>
 
-            <Field
+            <FormField
               label="Calendar Name *"
               type="text"
               placeholder="e.g. Engineering Team"
               value={calendarName}
               onChange={e => setCalendarName(e.target.value)}
             />
-            <Field
+            <FormField
               label="Description (optional)"
               type="text"
               placeholder="What is this calendar for?"
@@ -627,12 +451,12 @@ function Kallen() {
               </button>
             </div>
           </div>
-        </Modal>
+        </KallenModal>
       )}
 
       {/* ── JOIN MODAL ── */}
       {modal === "join" && (
-        <Modal onClose={closeModal}>
+        <KallenModal onClose={closeModal}>
           <div style={{
             background: "#FFFAF6",
             borderRadius: "20px",
@@ -657,7 +481,7 @@ function Kallen() {
               </div>
             </div>
 
-            <Field
+            <FormField
               label="Invite Code *"
               type="text"
               placeholder="e.g. ABC-1234"
@@ -696,7 +520,7 @@ function Kallen() {
               </button>
             </div>
           </div>
-        </Modal>
+        </KallenModal>
       )}
     </div>
   )

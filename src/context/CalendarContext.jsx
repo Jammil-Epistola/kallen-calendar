@@ -19,13 +19,18 @@ export function CalendarProvider({ children }) {
       setLoading(false)
       return
     }
+    
     async function fetchCalendars() {
-      const userCalendars = await getUserCalendars(user.uid)
-      setCalendars(userCalendars)
-      // ✖ Do NOT auto-select the first calendar here.
-      // The user must pick one from the Kallen dashboard, which
-      // calls setActiveCalendar + navigate("/calendar") explicitly.
-      setLoading(false)
+      try {
+        console.log("🔍 Fetching calendars for user:", user.uid)
+        const userCalendars = await getUserCalendars(user.uid)
+        console.log("✅ Calendars fetched:", userCalendars)
+        setCalendars(userCalendars)
+      } catch (err) {
+        console.error("❌ getUserCalendars failed:", err.code, err.message)
+      } finally {
+        setLoading(false)
+      }
     }
     fetchCalendars()
   }, [user])
@@ -48,6 +53,7 @@ export function CalendarProvider({ children }) {
       role,
       setRole,
       loading,
+      setCalendars,
     }}>
       {!loading && children}
     </CalendarContext.Provider>

@@ -1,17 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useAuth } from "../context/AuthContext"
 import { useNavigate } from "react-router-dom"
-
 import styles from "./home.module.css"
-
 import slide1 from "../assets/home_slide1.png"
 import slide2 from "../assets/home_slide2.png"
+import UpdateLogModal from "../components/modals/UpdateLogModal"
+import { LATEST_VERSION } from "../data/changelog"
 
 // Constants
 const SLIDES = [slide1, slide2]
 const SLIDE1_IDX = 0
-const PAN_DURATION  = 6000 
-const EXIT_DURATION = 700  
+const PAN_DURATION = 6000
+const EXIT_DURATION = 700
 
 //  Colors 
 const COLORS = {
@@ -27,23 +27,23 @@ const COLORS = {
 }
 
 const SLIDE1_SHAPES = [
-  { id: 0, top: "10%", left: "80%", w: 30, h: 30, bg: COLORS.primary, radius: "50%", delay: 0,   type: "float"     },
-  { id: 1, top: "75%", left: "78%", w: 22, h: 22, bg: COLORS.accent,  radius: "6px", delay: 60,  type: "diamond"   },
-  { id: 2, top: "82%", left: "8%",  w: 26, h: 26, bg: COLORS.surface, radius: "50%", delay: 120, type: "float"     },
-  { id: 3, top: "4%",  left: "14%", w: 14, h: 14, bg: "transparent",  radius: "50%", delay: 80,  type: "spin"      },
-  { id: 4, top: "50%", left: "91%", w: 12, h: 12, bg: COLORS.mid,     radius: "50%", delay: 180, type: "float"     },
-  { id: 5, top: "55%", left: "3%",  w: 10, h: 10, bg: COLORS.primary, radius: "3px", delay: 40,  type: "spin-slow" },
-  { id: 6, top: "25%", left: "88%", w: 8,  h: 8,  bg: COLORS.accent,  radius: "50%", delay: 220, type: "float"     },
+  { id: 0, top: "10%", left: "80%", w: 30, h: 30, bg: COLORS.primary, radius: "50%", delay: 0, type: "float" },
+  { id: 1, top: "75%", left: "78%", w: 22, h: 22, bg: COLORS.accent, radius: "6px", delay: 60, type: "diamond" },
+  { id: 2, top: "82%", left: "8%", w: 26, h: 26, bg: COLORS.surface, radius: "50%", delay: 120, type: "float" },
+  { id: 3, top: "4%", left: "14%", w: 14, h: 14, bg: "transparent", radius: "50%", delay: 80, type: "spin" },
+  { id: 4, top: "50%", left: "91%", w: 12, h: 12, bg: COLORS.mid, radius: "50%", delay: 180, type: "float" },
+  { id: 5, top: "55%", left: "3%", w: 10, h: 10, bg: COLORS.primary, radius: "3px", delay: 40, type: "spin-slow" },
+  { id: 6, top: "25%", left: "88%", w: 8, h: 8, bg: COLORS.accent, radius: "50%", delay: 220, type: "float" },
 ]
 
 const SLIDE2_SHAPES = [
-  { id: 0, top: "8%",  left: "78%", w: 34, h: 34, bg: COLORS.accent,  radius: "50%", delay: 0,   type: "float"     },
-  { id: 1, top: "72%", left: "82%", w: 28, h: 28, bg: COLORS.surface, radius: "50%", delay: 80,  type: "float"     },
-  { id: 2, top: "80%", left: "12%", w: 20, h: 20, bg: COLORS.primary, radius: "4px", delay: 160, type: "diamond"   },
-  { id: 3, top: "6%",  left: "18%", w: 16, h: 16, bg: "transparent",  radius: "50%", delay: 120, type: "spin"      },
-  { id: 4, top: "45%", left: "88%", w: 14, h: 14, bg: COLORS.mid,     radius: "3px", delay: 200, type: "spin-slow" },
-  { id: 5, top: "60%", left: "5%",  w: 10, h: 10, bg: COLORS.accent,  radius: "50%", delay: 60,  type: "float"     },
-  { id: 6, top: "22%", left: "90%", w: 10, h: 10, bg: COLORS.mid,     radius: "50%", delay: 240, type: "float"     },
+  { id: 0, top: "8%", left: "78%", w: 34, h: 34, bg: COLORS.accent, radius: "50%", delay: 0, type: "float" },
+  { id: 1, top: "72%", left: "82%", w: 28, h: 28, bg: COLORS.surface, radius: "50%", delay: 80, type: "float" },
+  { id: 2, top: "80%", left: "12%", w: 20, h: 20, bg: COLORS.primary, radius: "4px", delay: 160, type: "diamond" },
+  { id: 3, top: "6%", left: "18%", w: 16, h: 16, bg: "transparent", radius: "50%", delay: 120, type: "spin" },
+  { id: 4, top: "45%", left: "88%", w: 14, h: 14, bg: COLORS.mid, radius: "3px", delay: 200, type: "spin-slow" },
+  { id: 5, top: "60%", left: "5%", w: 10, h: 10, bg: COLORS.accent, radius: "50%", delay: 60, type: "float" },
+  { id: 6, top: "22%", left: "90%", w: 10, h: 10, bg: COLORS.mid, radius: "50%", delay: 240, type: "float" },
 ]
 
 const PREFERS_REDUCED_MOTION =
@@ -76,30 +76,30 @@ function DecoShapes({ show, exiting, slideIdx }) {
   return (
     <>
       {shapes.map(s => {
-        const isRing    = s.type === "spin"
+        const isRing = s.type === "spin"
         const isDiamond = s.type === "diamond"
 
         const animClass =
-          s.type === "spin"      ? styles.decoSpin      :
-          s.type === "spin-slow" ? styles.decoSpinSlow  :
-          styles.decoFloat
+          s.type === "spin" ? styles.decoSpin :
+            s.type === "spin-slow" ? styles.decoSpinSlow :
+              styles.decoFloat
 
-        let transform  = "scale(0)"
-        let opacity    = 0
+        let transform = "scale(0)"
+        let opacity = 0
         let transition = `transform 0.45s cubic-bezier(0.34,1.56,0.64,1) ${s.delay}ms, opacity 0.3s ease ${s.delay}ms`
 
         if (exiting) {
-          transform  = "scale(0)"
-          opacity    = 0
+          transform = "scale(0)"
+          opacity = 0
           transition = "transform 0.35s ease, opacity 0.35s ease"
         } else if (show) {
           transform = isDiamond ? "scale(1) rotate(45deg)" : "scale(1)"
-          opacity   = 1
+          opacity = 1
         }
 
         if (PREFERS_REDUCED_MOTION) {
-          transform  = show && !exiting ? (isDiamond ? "scale(1) rotate(45deg)" : "scale(1)") : "scale(0)"
-          opacity    = show && !exiting ? 1 : 0
+          transform = show && !exiting ? (isDiamond ? "scale(1) rotate(45deg)" : "scale(1)") : "scale(0)"
+          opacity = show && !exiting ? 1 : 0
           transition = "none"
         }
 
@@ -131,13 +131,13 @@ function DecoShapes({ show, exiting, slideIdx }) {
 
 function Carousel() {
   const total = SLIDES.length
-  const [activeIdx, setActiveIdx]     = useState(0)
-  const [isExiting, setIsExiting]     = useState(false)
+  const [activeIdx, setActiveIdx] = useState(0)
+  const [isExiting, setIsExiting] = useState(false)
   const [decoVisible, setDecoVisible] = useState(true)
   const [decoExiting, setDecoExiting] = useState(false)
-  const [paused, setPaused]           = useState(false)
+  const [paused, setPaused] = useState(false)
 
-  const panTimer  = useRef(null)
+  const panTimer = useRef(null)
   const exitTimer = useRef(null)
 
   const advance = useCallback(() => {
@@ -207,23 +207,23 @@ function Carousel() {
         {SLIDES.map((src, i) => {
           const isActive = i === activeIdx
 
-          let opacity       = isActive ? 1 : 0
-          let transform     = "scale(1)"
-          let transition    = "none"
-          let zIndex        = isActive ? 10 : 0
-          let animation     = "none"
+          let opacity = isActive ? 1 : 0
+          let transform = "scale(1)"
+          let transition = "none"
+          let zIndex = isActive ? 10 : 0
+          let animation = "none"
           let pointerEvents = isActive ? "auto" : "none"
 
           if (isActive) {
             if (isExiting) {
-              opacity    = 0
-              transform  = "scale(0.96)"
+              opacity = 0
+              transform = "scale(0.96)"
               transition = `opacity ${EXIT_DURATION}ms ease, transform ${EXIT_DURATION}ms ease`
-              animation  = "none"
+              animation = "none"
             } else {
               transform = "translateX(0%)"
               transition = "none"
-              animation  = PREFERS_REDUCED_MOTION
+              animation = PREFERS_REDUCED_MOTION
                 ? "none"
                 : `slowPan ${PAN_DURATION}ms linear forwards`
             }
@@ -272,6 +272,7 @@ function Home() {
   const { user, loginWithGoogle } = useAuth()
   const navigate = useNavigate()
   const [scrolled, setScrolled] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
 
   useEffect(() => {
     if (user) navigate("/calendar")
@@ -329,15 +330,22 @@ function Home() {
           </span>
         </div>
         <div style={{ marginLeft: "auto" }}>
-          <div style={{
-            display: "inline-flex", alignItems: "center", gap: 6,
-            background: COLORS.surface, borderRadius: 50,
-            padding: "6px 14px",
-            fontSize: 12, fontWeight: 600, color: COLORS.accent,
-            border: `1px solid ${COLORS.mid}`,
-          }}>
-            🌏 Wadhwani Skilling — Philippines
-          </div>
+          <button
+            onClick={() => setLogOpen(true)}
+            className={styles.changelogBtn}
+            aria-label="Open update log"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+                stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
+              />
+            </svg>
+            What's New
+            <span className={styles.changelogVersion}>{LATEST_VERSION}</span>
+          </button>
+
+          {logOpen && <UpdateLogModal onClose={() => setLogOpen(false)} />}
         </div>
       </nav>
 
@@ -444,18 +452,18 @@ function Home() {
             <div className={styles.featureCard} style={{ background: "white", borderRadius: 24, overflow: "hidden", padding: 0 }}>
               <div style={{ background: "linear-gradient(135deg, #fff4e6 0%, #ffe8cc 100%)", padding: "32px 28px 20px", display: "flex", justifyContent: "center" }}>
                 <svg width="120" height="90" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="10" y="18" width="80" height="62" rx="8" fill="white" stroke={COLORS.mid} strokeWidth="2"/>
-                  <rect x="10" y="18" width="80" height="20" rx="8" fill={COLORS.accent}/>
-                  <rect x="10" y="30" width="80" height="8" fill={COLORS.accent}/>
-                  <circle cx="30" cy="14" r="5" fill="white" stroke={COLORS.accent} strokeWidth="2"/>
-                  <circle cx="70" cy="14" r="5" fill="white" stroke={COLORS.accent} strokeWidth="2"/>
-                  {[28,44,60,76].map(x => [46,58,68].map(y => (
-                    <rect key={`${x}-${y}`} x={x-4} y={y-4} width="8" height="8" rx="2" fill={x===28&&y===46 ? COLORS.accent : COLORS.surface}/>
+                  <rect x="10" y="18" width="80" height="62" rx="8" fill="white" stroke={COLORS.mid} strokeWidth="2" />
+                  <rect x="10" y="18" width="80" height="20" rx="8" fill={COLORS.accent} />
+                  <rect x="10" y="30" width="80" height="8" fill={COLORS.accent} />
+                  <circle cx="30" cy="14" r="5" fill="white" stroke={COLORS.accent} strokeWidth="2" />
+                  <circle cx="70" cy="14" r="5" fill="white" stroke={COLORS.accent} strokeWidth="2" />
+                  {[28, 44, 60, 76].map(x => [46, 58, 68].map(y => (
+                    <rect key={`${x}-${y}`} x={x - 4} y={y - 4} width="8" height="8" rx="2" fill={x === 28 && y === 46 ? COLORS.accent : COLORS.surface} />
                   )))}
-                  <path d="M88 55 L98 55 L100 45 L104 65 L108 50 L112 55 L120 55" stroke={COLORS.primary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  <circle cx="104" cy="28" r="3" fill={COLORS.accent}/>
-                  <path d="M97 22 Q104 15 111 22" stroke={COLORS.accent} strokeWidth="2" strokeLinecap="round" fill="none"/>
-                  <path d="M93 18 Q104 9 115 18" stroke={COLORS.mid} strokeWidth="1.5" strokeLinecap="round" fill="none"/>
+                  <path d="M88 55 L98 55 L100 45 L104 65 L108 50 L112 55 L120 55" stroke={COLORS.primary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="104" cy="28" r="3" fill={COLORS.accent} />
+                  <path d="M97 22 Q104 15 111 22" stroke={COLORS.accent} strokeWidth="2" strokeLinecap="round" fill="none" />
+                  <path d="M93 18 Q104 9 115 18" stroke={COLORS.mid} strokeWidth="1.5" strokeLinecap="round" fill="none" />
                 </svg>
               </div>
               <div style={{ padding: "20px 28px 28px" }}>
@@ -473,20 +481,20 @@ function Home() {
             <div className={styles.featureCard} style={{ background: "white", borderRadius: 24, overflow: "hidden", padding: 0 }}>
               <div style={{ background: "linear-gradient(135deg, #e8f0fe 0%, #c7d9fd 100%)", padding: "32px 28px 20px", display: "flex", justifyContent: "center" }}>
                 <svg width="120" height="90" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="40" cy="45" r="18" fill="#bfdbfe" stroke="white" strokeWidth="3"/>
-                  <circle cx="40" cy="38" r="7" fill="#3b82f6"/>
-                  <path d="M25 58 Q40 50 55 58" fill="#3b82f6"/>
-                  <circle cx="65" cy="45" r="18" fill="#dbeafe" stroke="white" strokeWidth="3"/>
-                  <circle cx="65" cy="38" r="7" fill="#93c5fd"/>
-                  <path d="M50 58 Q65 50 80 58" fill="#93c5fd"/>
-                  <circle cx="90" cy="45" r="18" fill="#eff6ff" stroke="white" strokeWidth="3"/>
-                  <circle cx="90" cy="38" r="7" fill="#bfdbfe"/>
-                  <path d="M75 58 Q90 50 105 58" fill="#bfdbfe"/>
-                  <rect x="22" y="68" width="36" height="14" rx="7" fill="#3b82f6"/>
-                  <rect x="47" y="68" width="36" height="14" rx="7" fill="#93c5fd"/>
-                  <rect x="72" y="68" width="36" height="14" rx="7" fill="#bfdbfe"/>
-                  <circle cx="52" cy="30" r="7" fill="#22c55e" stroke="white" strokeWidth="2"/>
-                  <path d="M48 30 L51 33 L57 27" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+                  <circle cx="40" cy="45" r="18" fill="#bfdbfe" stroke="white" strokeWidth="3" />
+                  <circle cx="40" cy="38" r="7" fill="#3b82f6" />
+                  <path d="M25 58 Q40 50 55 58" fill="#3b82f6" />
+                  <circle cx="65" cy="45" r="18" fill="#dbeafe" stroke="white" strokeWidth="3" />
+                  <circle cx="65" cy="38" r="7" fill="#93c5fd" />
+                  <path d="M50 58 Q65 50 80 58" fill="#93c5fd" />
+                  <circle cx="90" cy="45" r="18" fill="#eff6ff" stroke="white" strokeWidth="3" />
+                  <circle cx="90" cy="38" r="7" fill="#bfdbfe" />
+                  <path d="M75 58 Q90 50 105 58" fill="#bfdbfe" />
+                  <rect x="22" y="68" width="36" height="14" rx="7" fill="#3b82f6" />
+                  <rect x="47" y="68" width="36" height="14" rx="7" fill="#93c5fd" />
+                  <rect x="72" y="68" width="36" height="14" rx="7" fill="#bfdbfe" />
+                  <circle cx="52" cy="30" r="7" fill="#22c55e" stroke="white" strokeWidth="2" />
+                  <path d="M48 30 L51 33 L57 27" stroke="white" strokeWidth="2" strokeLinecap="round" />
                 </svg>
               </div>
               <div style={{ padding: "20px 28px 28px" }}>
@@ -507,29 +515,29 @@ function Home() {
             <div className={styles.featureCard} style={{ background: "white", borderRadius: 24, overflow: "hidden", padding: 0 }}>
               <div style={{ background: "linear-gradient(135deg, #f3e8ff 0%, #e4ccfd 100%)", padding: "32px 28px 20px", display: "flex", justifyContent: "center" }}>
                 <svg width="120" height="90" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="12" y="35" width="32" height="20" rx="10" fill="#a78bfa" stroke="white" strokeWidth="2"/>
-                  <rect x="12" y="35" width="32" height="20" rx="10" fill="none" stroke="#7c3aed" strokeWidth="1.5"/>
-                  <rect x="76" y="35" width="32" height="20" rx="10" fill="#c4b5fd" stroke="white" strokeWidth="2"/>
-                  <rect x="76" y="35" width="32" height="20" rx="10" fill="none" stroke="#7c3aed" strokeWidth="1.5"/>
-                  <rect x="40" y="40" width="40" height="10" rx="0" fill="#ddd6fe"/>
-                  <rect x="50" y="32" width="20" height="26" rx="6" fill="#8b5cf6"/>
-                  <rect x="55" y="25" width="10" height="14" rx="5" fill="none" stroke="#8b5cf6" strokeWidth="3"/>
-                  <circle cx="60" cy="48" r="3" fill="white"/>
-                  <rect x="59" y="48" width="2" height="5" rx="1" fill="white"/>
-                  <circle cx="20" cy="20" r="5" fill="#c4b5fd" opacity="0.7"/>
-                  <circle cx="100" cy="20" r="4" fill="#a78bfa" opacity="0.6"/>
-                  <circle cx="60" cy="80" r="4" fill="#ddd6fe" opacity="0.8"/>
-                  <circle cx="15" cy="72" r="3" fill="#c4b5fd" opacity="0.5"/>
-                  <circle cx="105" cy="70" r="3" fill="#a78bfa" opacity="0.5"/>
+                  <rect x="12" y="35" width="32" height="20" rx="10" fill="#a78bfa" stroke="white" strokeWidth="2" />
+                  <rect x="12" y="35" width="32" height="20" rx="10" fill="none" stroke="#7c3aed" strokeWidth="1.5" />
+                  <rect x="76" y="35" width="32" height="20" rx="10" fill="#c4b5fd" stroke="white" strokeWidth="2" />
+                  <rect x="76" y="35" width="32" height="20" rx="10" fill="none" stroke="#7c3aed" strokeWidth="1.5" />
+                  <rect x="40" y="40" width="40" height="10" rx="0" fill="#ddd6fe" />
+                  <rect x="50" y="32" width="20" height="26" rx="6" fill="#8b5cf6" />
+                  <rect x="55" y="25" width="10" height="14" rx="5" fill="none" stroke="#8b5cf6" strokeWidth="3" />
+                  <circle cx="60" cy="48" r="3" fill="white" />
+                  <rect x="59" y="48" width="2" height="5" rx="1" fill="white" />
+                  <circle cx="20" cy="20" r="5" fill="#c4b5fd" opacity="0.7" />
+                  <circle cx="100" cy="20" r="4" fill="#a78bfa" opacity="0.6" />
+                  <circle cx="60" cy="80" r="4" fill="#ddd6fe" opacity="0.8" />
+                  <circle cx="15" cy="72" r="3" fill="#c4b5fd" opacity="0.5" />
+                  <circle cx="105" cy="70" r="3" fill="#a78bfa" opacity="0.5" />
                 </svg>
               </div>
               <div style={{ padding: "20px 28px 28px" }}>
                 <div style={{ width: 40, height: 40, borderRadius: 12, background: "#8b5cf6", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <rect x="3" y="4" width="18" height="17" rx="3" stroke="white" strokeWidth="2"/>
-                    <path d="M3 9h18" stroke="white" strokeWidth="2"/>
-                    <path d="M8 2v4M16 2v4" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-                    <circle cx="12" cy="15" r="2" fill="white"/>
+                    <rect x="3" y="4" width="18" height="17" rx="3" stroke="white" strokeWidth="2" />
+                    <path d="M3 9h18" stroke="white" strokeWidth="2" />
+                    <path d="M8 2v4M16 2v4" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                    <circle cx="12" cy="15" r="2" fill="white" />
                   </svg>
                 </div>
                 <h3 style={{ fontSize: 16, fontWeight: 700, color: COLORS.dark, marginBottom: 8 }}>One Calendar, One Team</h3>
@@ -571,8 +579,8 @@ function Home() {
                 desc: "Your team admin shares a unique invite link. Click it and sign in with your Google account — that's your access.",
                 icon: (
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-                    <path d="M22 6l-10 7L2 6" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M22 6l-10 7L2 6" stroke="white" strokeWidth="2" strokeLinecap="round" />
                   </svg>
                 ),
                 color: COLORS.accent,
@@ -583,10 +591,10 @@ function Home() {
                 desc: "You're instantly added to the shared workspace. Everyone on the team sees the same events in real time — no setup needed.",
                 icon: (
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <rect x="3" y="4" width="18" height="17" rx="3" stroke="white" strokeWidth="2"/>
-                    <path d="M3 9h18" stroke="white" strokeWidth="2"/>
-                    <path d="M8 2v4M16 2v4" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-                    <path d="M8 14l3 3 5-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    <rect x="3" y="4" width="18" height="17" rx="3" stroke="white" strokeWidth="2" />
+                    <path d="M3 9h18" stroke="white" strokeWidth="2" />
+                    <path d="M8 2v4M16 2v4" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M8 14l3 3 5-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 ),
                 color: "#3b82f6",
@@ -597,8 +605,8 @@ function Home() {
                 desc: "Create events with a click. Every entry is attributed to you so the team always knows who scheduled what and when.",
                 icon: (
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="12" r="9" stroke="white" strokeWidth="2"/>
-                    <path d="M12 8v4l3 3" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+                    <circle cx="12" cy="12" r="9" stroke="white" strokeWidth="2" />
+                    <path d="M12 8v4l3 3" stroke="white" strokeWidth="2" strokeLinecap="round" />
                   </svg>
                 ),
                 color: "#8b5cf6",
@@ -637,9 +645,9 @@ function Home() {
             position: "relative",
             overflow: "hidden",
           }}>
-            <div style={{ position: "absolute", inset: 0, zIndex: 0, opacity: 0.08, backgroundImage: "radial-gradient(circle, white 1.5px, transparent 1.5px)", backgroundSize: "24px 24px" }}/>
-            <div style={{ position: "absolute", top: -40, right: -40, width: 160, height: 160, borderRadius: "50%", background: "rgba(255,255,255,0.12)", zIndex: 0 }}/>
-            <div style={{ position: "absolute", bottom: -30, left: -30, width: 120, height: 120, borderRadius: "50%", background: "rgba(255,255,255,0.08)", zIndex: 0 }}/>
+            <div style={{ position: "absolute", inset: 0, zIndex: 0, opacity: 0.08, backgroundImage: "radial-gradient(circle, white 1.5px, transparent 1.5px)", backgroundSize: "24px 24px" }} />
+            <div style={{ position: "absolute", top: -40, right: -40, width: 160, height: 160, borderRadius: "50%", background: "rgba(255,255,255,0.12)", zIndex: 0 }} />
+            <div style={{ position: "absolute", bottom: -30, left: -30, width: 120, height: 120, borderRadius: "50%", background: "rgba(255,255,255,0.08)", zIndex: 0 }} />
 
             <div style={{ position: "relative", zIndex: 1 }}>
               <h2 style={{ fontFamily: "'DM Serif Display', serif", fontSize: 38, fontWeight: 400, color: "white", marginBottom: 14, lineHeight: 1.2 }}>
